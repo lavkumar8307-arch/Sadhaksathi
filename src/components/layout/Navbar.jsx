@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, Map, Menu, X, Shield, ChevronDown, User, LogOut, CheckCircle, Info, Award, AlertCircle, MessageSquare } from 'lucide-react';
+import { Bell, Map, Menu, X, Shield, ChevronDown, User, LogOut, CheckCircle, Info, Award, AlertCircle, MessageSquare, Sun, Moon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/lib/AuthContext';
+import { useTheme } from '@/lib/ThemeContext';
 import { notificationService } from '@/services/notificationService';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -40,6 +41,7 @@ export default function Navbar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
   const { isAuthenticated, logout, user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
 
   const isActive = (href) => location.pathname === href;
 
@@ -72,7 +74,7 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-b border-border/60">
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border/60">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="flex items-center justify-between h-16">
           {/* Logo on the left */}
@@ -99,7 +101,28 @@ export default function Navbar() {
           </div>
 
           {/* Right Actions */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Normal / Dark Mode Toggle */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? 'Switch to Normal Mode' : 'Switch to Dark Mode'}
+              aria-label={theme === 'dark' ? 'Switch to Normal Mode' : 'Switch to Dark Mode'}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border/60 hover:bg-secondary transition-colors text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-4 h-4 text-amber-400" />
+                  <span className="hidden sm:inline">Normal</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4" />
+                  <span className="hidden sm:inline">Dark</span>
+                </>
+              )}
+            </button>
+
             {/* Notification Bell Dropdown */}
             <div className="relative">
               <button 
@@ -125,7 +148,7 @@ export default function Navbar() {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.95 }}
                       transition={{ duration: 0.15 }}
-                      className="absolute right-0 mt-2 bg-white border border-border/60 rounded-2xl shadow-xl p-3 min-w-[340px] max-w-[380px] z-50 overflow-hidden"
+                      className="absolute right-0 mt-2 bg-popover text-popover-foreground border border-border/60 rounded-2xl shadow-xl p-3 min-w-[340px] max-w-[380px] z-50 overflow-hidden"
                     >
                       <div className="flex items-center justify-between border-b border-border/50 pb-2 mb-2">
                          <span className="font-semibold text-sm">Notifications</span>

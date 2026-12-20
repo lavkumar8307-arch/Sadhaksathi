@@ -309,6 +309,55 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
   res.json({ token, user: safeUser(user) });
 });
 
+app.post('/api/auth/google', async (req, res) => {
+  let email = String(req.body?.email || '').toLowerCase().trim();
+  let fullName = String(req.body?.full_name || '').trim();
+  let avatarUrl = String(req.body?.avatar_url || '').trim();
+
+  if (req.body?.id_token) {
+    try {
+      const infoRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(req.body.id_token)}`
+      );
+      if (!infoRes.ok) return res.status(401).json({ error: 'invalid_google_token' });
+      const info = await infoRes.json();
+      if (!info.email) return res.status(401).json({ error: 'invalid_google_token' });
+      email = String(info.email).toLowerCase();
+      fullName = info.name || email.split('@')[0];
+      avatarUrl = info.picture || '';
+    } catch {
+      return res.status(401).json({ error: 'google_verification_failed' });
+    }
+  }
+
+  if (!email || !email.includes('@')) {
+    return res.status(400).json({ error: 'invalid_input', message: 'Valid Google email is required.' });
+  }
+
+  let user = db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
+  if (user && user.status === 'suspended') {
+    return res.status(403).json({ error: 'account_suspended' });
+  }
+
+  const ts = new Date().toISOString();
+  if (!user) {
+    const id = genId('usr');
+    const randomHash = await bcrypt.hash(genId('gauth'), 10);
+    const defaultWard = HYDERABAD_WARDS[9]; // Madhapur
+    db.prepare(`
+      INSERT INTO users (id, email, password_hash, full_name, role, status, xp, level, ward, zone, district, state, country, avatar_url, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'citizen', 'active', 0, 'Road Scout', ?, ?, ?, 'Telangana', 'India', ?, ?, ?)
+    `).run(id, email, randomHash, fullName || email.split('@')[0], defaultWard.name, defaultWard.zone, defaultWard.district, avatarUrl, ts, ts);
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  } else if (avatarUrl && !user.avatar_url) {
+    db.prepare('UPDATE users SET avatar_url = ?, updated_at = ? WHERE id = ?').run(avatarUrl, ts, user.id);
+    user = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  }
+
+  const token = signToken(user);
+  res.json({ token, user: safeUser(user) });
+});
+
 app.post('/api/auth/forgot-password', (req, res) => {
   const email = String(req.body?.email || '').toLowerCase().trim();
   const user = db.prepare('SELECT id FROM users WHERE LOWER(email) = ?').get(email);

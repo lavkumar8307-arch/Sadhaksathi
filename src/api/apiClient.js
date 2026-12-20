@@ -85,6 +85,14 @@ export const api = {
       setToken(res.token);
       return res;
     },
+    async googleLogin(payload) {
+      const res = await apiRequest('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      setToken(res.token);
+      return res;
+    },
     async register(payload) {
       const res = await apiRequest('/auth/register', {
         method: 'POST',

@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '@/api/apiClient';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import GoogleIcon from '@/components/GoogleIcon';
 import { Mail, Lock, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -25,8 +27,53 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleOpen, setGoogleOpen] = useState(false);
+  const [googleEmail, setGoogleEmail] = useState('');
+  const [googleName, setGoogleName] = useState('');
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const gsiRef = useRef(null);
   const { checkUserAuth } = useAuth();
   const navigate = useNavigate();
+
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+  useEffect(() => {
+    if (!googleClientId) return;
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.google?.accounts?.id && gsiRef.current) {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: async (response) => {
+            setError('');
+            setGoogleLoading(true);
+            try {
+              await api.auth.googleLogin({ id_token: response.credential });
+              await checkUserAuth();
+              navigate('/profile');
+            } catch (err) {
+              setError(err.message || 'Google Sign-In failed');
+            } finally {
+              setGoogleLoading(false);
+            }
+          },
+        });
+        window.google.accounts.id.renderButton(gsiRef.current, {
+          theme: 'outline',
+          size: 'large',
+          width: 360,
+          text: 'continue_with',
+        });
+      }
+    };
+    document.body.appendChild(script);
+    return () => {
+      document.body.removeChild(script);
+    };
+  }, [googleClientId, checkUserAuth, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,6 +87,25 @@ export default function LoginPage() {
       setError(err.message || 'Invalid email or password');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDemoGoogleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setGoogleLoading(true);
+    try {
+      await api.auth.googleLogin({
+        email: googleEmail.trim(),
+        full_name: googleName.trim() || googleEmail.split('@')[0],
+      });
+      setGoogleOpen(false);
+      await checkUserAuth();
+      navigate('/profile');
+    } catch (err) {
+      setError(err.message || 'Google Sign-In failed');
+    } finally {
+      setGoogleLoading(false);
     }
   };
 
@@ -69,6 +135,30 @@ export default function LoginPage() {
               {error}
             </div>
           )}
+
+          {/* Google Sign-In */}
+          <div>
+            {googleClientId ? (
+              <div ref={gsiRef} className="flex justify-center" />
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full h-11 text-sm font-medium border border-border hover:bg-gray-50 flex items-center justify-center gap-2.5"
+                onClick={() => setGoogleOpen(true)}
+                disabled={googleLoading}
+              >
+                <GoogleIcon className="w-4 h-4" />
+                Continue with Google
+              </Button>
+            )}
+          </div>
+
+          <div className="relative flex items-center">
+            <div className="flex-grow border-t border-border/60" />
+            <span className="mx-3 text-[11px] uppercase text-muted-foreground">or with email</span>
+            <div className="flex-grow border-t border-border/60" />
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
@@ -140,6 +230,46 @@ export default function LoginPage() {
           </p>
         </div>
       </motion.div>
+
+      {/* Demo Google Sign-In Dialog when VITE_GOOGLE_CLIENT_ID is not set */}
+      <Dialog open={googleOpen} onOpenChange={setGoogleOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <GoogleIcon className="w-5 h-5" /> Sign in with Google
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Enter your Google email to sign in or create a Citizen account. (Set <code>VITE_GOOGLE_CLIENT_ID</code> for live Google OAuth.)
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleDemoGoogleSubmit} className="space-y-3 pt-2">
+            <div className="space-y-1">
+              <Label htmlFor="g-email">Google Email</Label>
+              <Input
+                id="g-email"
+                type="email"
+                placeholder="yourname@gmail.com"
+                value={googleEmail}
+                onChange={(e) => setGoogleEmail(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="g-name">Full Name</Label>
+              <Input
+                id="g-name"
+                placeholder="Your Name"
+                value={googleName}
+                onChange={(e) => setGoogleName(e.target.value)}
+              />
+            </div>
+            <Button type="submit" className="w-full gradient-primary border-0 text-white" disabled={googleLoading}>
+              {googleLoading && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+              Continue with Google
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

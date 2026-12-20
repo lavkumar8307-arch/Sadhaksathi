@@ -6,7 +6,9 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '../..');
-const dbPath = path.join(rootDir, 'database', 'sadaksaathi.db');
+const dbPath = process.env.VERCEL
+  ? '/tmp/sadaksaathi.db'
+  : path.join(rootDir, 'database', 'sadaksaathi.db');
 const schemaPath = path.join(rootDir, 'database', 'schema.sql');
 
 let dbInstance = null;

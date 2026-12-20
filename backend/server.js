@@ -32,7 +32,7 @@ import { ingestUploadedDataset } from './services/datasets.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
-const uploadsDir = path.join(rootDir, 'uploads');
+const uploadsDir = process.env.VERCEL ? '/tmp/uploads' : path.join(rootDir, 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const app = express();
@@ -219,6 +219,10 @@ function hydrateForum(row) {
 
 // ─── Health & Geo ─────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) => {
+  res.json({ ok: true, service: 'sadak-saathi-api', city: 'Hyderabad' });
+});
+
+app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'sadak-saathi-api', city: 'Hyderabad' });
 });
 
@@ -1121,6 +1125,10 @@ app.get('/api/audit-logs', requireAuth, (_req, res) => {
   res.json(db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100').all());
 });
 
-app.listen(config.port, () => {
-  console.log(`[sadak-saathi-api] Listening on http://localhost:${config.port}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(config.port, () => {
+    console.log(`[sadak-saathi-api] Listening on http://localhost:${config.port}`);
+  });
+}
+
+export default app;

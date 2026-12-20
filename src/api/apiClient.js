@@ -1,5 +1,10 @@
+const defaultOrigin =
+  typeof window !== 'undefined' && !['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? window.location.origin
+    : 'http://localhost:8787';
+
 export const API_ORIGIN = (
-  import.meta.env.VITE_SADAKSAATHI_API_URL || 'http://localhost:8787/api'
+  import.meta.env.VITE_SADAKSAATHI_API_URL || defaultOrigin
 ).replace(/\/api\/?$/, '');
 
 export const API_BASE = `${API_ORIGIN}/api`;

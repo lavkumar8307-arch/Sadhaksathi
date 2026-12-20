@@ -41,7 +41,7 @@ const db = getDb();
 // CORS restricted to frontend origin
 app.use(
   cors({
-    origin: [config.frontendOrigin, 'http://127.0.0.1:5173'],
+    origin: [config.frontendOrigin, 'http://127.0.0.1:5173', 'https://sadhaksathi.vercel.app'],
     credentials: true,
   })
 );

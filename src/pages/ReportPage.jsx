@@ -75,7 +75,7 @@ export default function ReportPage() {
 
   const update = (k, v) => setForm((p) => ({ ...p, [k]: v }));
 
-  const assignNearestWard = (lat, lng) => {
+  const assignNearestWard = async (lat, lng) => {
     if (!wards.length) return;
     let best = wards[0];
     let bestDist = Infinity;
@@ -86,6 +86,23 @@ export default function ReportPage() {
         best = w;
       }
     }
+
+    let resolvedAddress = `${best.name}, ${best.zone} Zone, Hyderabad`;
+    const gmapsKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    if (gmapsKey && navigator.onLine) {
+      try {
+        const res = await fetch(
+          `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${encodeURIComponent(gmapsKey)}`
+        );
+        const data = await res.json();
+        if (data?.results?.[0]?.formatted_address) {
+          resolvedAddress = data.results[0].formatted_address;
+        }
+      } catch {
+        // Fallback to nearest ward address
+      }
+    }
+
     setForm((prev) => ({
       ...prev,
       lat: Number(lat.toFixed(6)),
@@ -94,7 +111,7 @@ export default function ReportPage() {
       zone: best.zone,
       district: best.district,
       state: 'Telangana',
-      address: prev.address || `${best.name}, ${best.zone} Zone, Hyderabad`,
+      address: resolvedAddress,
     }));
   };
 

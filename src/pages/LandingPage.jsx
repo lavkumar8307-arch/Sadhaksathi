@@ -230,7 +230,7 @@ export default function LandingPage() {
         <div className="max-w-3xl mx-auto text-center">
           <img src="/logo.svg" alt="Sadak Saathi" className="w-16 h-16 rounded-2xl mx-auto mb-6" />
           <h2 className="text-3xl sm:text-4xl font-bold font-sora text-white mb-4">
-            Help Make Hyderabad&apos;s Roads Safer
+            Help Make India&apos;s Roads Safer
           </h2>
           <p className="text-white/60 mb-8 text-lg">
             One report can fix a road. Shared accountability fixes the system.

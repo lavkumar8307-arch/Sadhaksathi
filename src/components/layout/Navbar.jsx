@@ -1,13 +1,26 @@
 import { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Bell, Map, Menu, X, Shield, ChevronDown, User, LogOut, CheckCircle, Info, Award, AlertCircle, MessageSquare, Sun, Moon } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Bell, Map, Menu, X, Shield, ChevronDown, User, LogOut, CheckCircle, Info, Award, AlertCircle, MessageSquare, Sun, Moon, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/lib/AuthContext';
 import { useTheme } from '@/lib/ThemeContext';
+import api from '@/api/apiClient';
 import { notificationService } from '@/services/notificationService';
 import { formatDistanceToNow } from 'date-fns';
+
+const DEMO_ROLES = [
+  { role: 'citizen', label: 'Citizen (Madhapur)', email: 'citizen@sadaksaathi.in', path: '/profile' },
+  { role: 'junior_officer', label: 'Junior Officer', email: 'junior@sadaksaathi.in', path: '/authority/junior-officer' },
+  { role: 'road_inspector', label: 'Road Inspector', email: 'inspector@sadaksaathi.in', path: '/authority/road-inspector' },
+  { role: 'executive_engineer', label: 'Executive Engineer', email: 'engineer@sadaksaathi.in', path: '/authority/executive-engineer' },
+  { role: 'district_authority', label: 'District Authority', email: 'district@sadaksaathi.in', path: '/authority/district' },
+  { role: 'state_authority', label: 'State Authority', email: 'state@sadaksaathi.in', path: '/authority/state' },
+  { role: 'contractor', label: 'Contractor', email: 'contractor@sadaksaathi.in', path: '/repairs' },
+  { role: 'admin', label: 'Admin', email: 'admin@sadaksaathi.in', path: '/admin' },
+  { role: 'super_admin', label: 'Super Admin', email: 'superadmin@sadaksaathi.in', path: '/authority/super-admin' },
+];
 
 const navLinks = [
   { label: 'Live Map', href: '/map' },
@@ -37,11 +50,30 @@ const NOTIF_COLORS = {
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
-  const { isAuthenticated, logout, user } = useAuth();
+  const navigate = useNavigate();
+  const { isAuthenticated, logout, user, checkUserAuth } = useAuth();
   const { theme, toggleTheme } = useTheme();
+
+  const isDemoUser = Boolean(user?.email && DEMO_ROLES.some((d) => d.email === user.email));
+
+  const switchDemoRole = async (item) => {
+    setDemoLoading(true);
+    try {
+      await api.auth.login(item.email, 'Sadak@2026');
+      await checkUserAuth();
+      setDemoOpen(false);
+      navigate(item.path);
+    } catch (e) {
+      console.error('Demo switch failed:', e);
+    } finally {
+      setDemoLoading(false);
+    }
+  };
 
   const isActive = (href) => location.pathname === href;
 
@@ -102,6 +134,62 @@ export default function Navbar() {
 
           {/* Right Actions */}
           <div className="flex items-center gap-2 shrink-0">
+            {/* Demo Mode Switcher */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setDemoOpen(!demoOpen)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                  isDemoUser
+                    ? 'border-amber-400/70 bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                    : 'border-border/60 hover:bg-secondary text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <span className="hidden sm:inline">{isDemoUser ? `Demo: ${user.role.replace('_', ' ')}` : 'Demo Mode'}</span>
+                <ChevronDown className="w-3 h-3" />
+              </button>
+
+              {demoOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setDemoOpen(false)} />
+                  <div className="absolute right-0 mt-2 w-60 bg-popover text-popover-foreground border border-border/60 rounded-2xl shadow-xl p-2 z-50">
+                    <div className="px-2.5 py-1.5 text-[11px] font-bold uppercase text-muted-foreground border-b border-border/50 mb-1">
+                      Switch Demo Role
+                    </div>
+                    <div className="space-y-0.5 max-h-72 overflow-y-auto">
+                      {DEMO_ROLES.map((item) => (
+                        <button
+                          key={item.role}
+                          type="button"
+                          disabled={demoLoading}
+                          onClick={() => switchDemoRole(item)}
+                          className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between hover:bg-secondary transition-colors ${
+                            user?.email === item.email ? 'bg-accent text-accent-foreground font-semibold' : ''
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                          {user?.email === item.email && <CheckCircle className="w-3.5 h-3.5 text-primary" />}
+                        </button>
+                      ))}
+                    </div>
+                    {isAuthenticated && (
+                      <div className="border-t border-border/50 mt-1.5 pt-1.5">
+                        <button
+                          type="button"
+                          onClick={() => { setDemoOpen(false); logout(true); }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-destructive hover:bg-destructive/10 flex items-center gap-1.5"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          Exit Demo Mode / Sign Out
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
             {/* Normal / Dark Mode Toggle */}
             <button
               type="button"
